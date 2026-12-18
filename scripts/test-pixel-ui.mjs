@@ -16,6 +16,11 @@ for (const width of [320, 480, 640, 960]) {
 
 const narrow = pixelHudLayout(320);
 assert.equal(narrow.bottomHeight, 64, 'commands take a second row instead of colliding');
+const touchNarrow = pixelHudLayout(320, 'game', true);
+assert.equal(touchNarrow.buttonHeight, 28, 'touch controls are taller for easier tapping');
+assert.equal(touchNarrow.bottomHeight, 96, 'touch controls have room for two large button rows and status');
+assert.ok(touchNarrow.right[0].y >= touchNarrow.left[0].y + touchNarrow.buttonHeight, 'touch command rows do not overlap');
+assert.ok(touchNarrow.statsY < touchNarrow.bottomHeight, 'touch HUD telemetry stays inside the panel');
 const wide = pixelHudLayout(960);
 assert.equal(wide.valueScale, 2, 'key pixel metrics gain a larger display scale on wide screens');
 

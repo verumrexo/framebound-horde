@@ -59,7 +59,7 @@ export function drawTopHud(app, fps, snapshot, telemetry) {
 }
 
 export function drawGameTopHud(app, fps, snapshot, telemetry) {
-  const layout = pixelHudLayout(app.viewport.logicalWidth);
+  const layout = pixelHudLayout(app.viewport.logicalWidth, 'game', app.viewport.touch);
   const economy = snapshot.teamEconomy || { credits: snapshot.prototypeBalance.startingCredits };
   const elapsed = threatSecondsOf(snapshot);
   const rift = app.game.currentMap.spawnSources.find((source) => source.unlockSeconds > elapsed);
@@ -108,7 +108,7 @@ export function drawGameTopHud(app, fps, snapshot, telemetry) {
 
 export function drawGameHud(app, snapshot, telemetry) {
   const y = app.viewport.hudBottomY;
-  const layout = pixelHudLayout(app.viewport.logicalWidth);
+  const layout = pixelHudLayout(app.viewport.logicalWidth, 'game', app.viewport.touch);
   const selectedTower = snapshot.towers.find((tower) => tower.id === app.ui.selectedTowerId);
   const definition = catalogDefinition(snapshot, selectedTower?.definitionId);
   const input = definition?.control?.input;
@@ -136,8 +136,9 @@ export function drawGameHud(app, snapshot, telemetry) {
     app.ui.buildCatalogOpen || Boolean(bulk), COLOR.amber, app.ui.buildCatalogOpen ? closeBuildCatalog.bind(null, app) : openBuildCatalog.bind(null, app));
   button(layout.right[0], 'toggle_kps', app.ui.showKps ? 'k kps on' : 'k kps off', app.ui.showKps, COLOR.mint, () => { app.ui.showKps = !app.ui.showKps; });
   button(layout.right[1], 'toggle_ranges', app.ui.showAllRanges ? 'g ranges' : 'g range', app.ui.showAllRanges, COLOR.cyan, () => { app.ui.showAllRanges = !app.ui.showAllRanges; });
-  button(layout.right[2], 'toggle_test', app.game.session.networkRole ? 'esc menu' : 't test', false, COLOR.amber,
-    app.game.session.networkRole ? openEscapeMenu.bind(null, app) : enterTestField.bind(null, app));
+  const openMenu = app.viewport.touch || app.game.session.networkRole;
+  button(layout.right[2], 'toggle_test', openMenu ? 'menu' : 't test', false, COLOR.amber,
+    openMenu ? openEscapeMenu.bind(null, app) : enterTestField.bind(null, app));
   app.renderer.bitmapText.draw(clippedUiText(combatStatus(app, snapshot), app.viewport.logicalWidth - 16), 8, y + layout.statusY,
     performance.now() < app.ui.statusUntil ? COLOR.amber : COLOR.ink, 1);
   const items = [

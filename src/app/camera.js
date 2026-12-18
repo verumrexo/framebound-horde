@@ -1,19 +1,24 @@
 import { pixelHudLayout } from '../ui/pixel-layout.js';
 
 export function fitCanvas(app) {
-  app.viewport.displayPixelScale = innerWidth >= 960 && innerHeight >= 540 ? 2 : 1;
+  const touch = Boolean(window.matchMedia?.('(pointer: coarse)')?.matches)
+    || (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0);
+  app.viewport.touch = touch;
+  app.viewport.displayPixelScale = touch
+    ? Math.max(1, Math.min(1.25, innerWidth / 320))
+    : innerWidth >= 960 && innerHeight >= 540 ? 2 : 1;
   const nextWidth = Math.max(320, Math.floor(innerWidth / app.viewport.displayPixelScale));
   const nextHeight = Math.max(180, Math.floor(innerHeight / app.viewport.displayPixelScale));
   app.viewport.logicalWidth = nextWidth;
   app.viewport.logicalHeight = nextHeight;
-  const hud = pixelHudLayout(app.viewport.logicalWidth, app.game.sessionMode);
+  const hud = pixelHudLayout(app.viewport.logicalWidth, app.game.sessionMode, app.viewport.touch);
   app.viewport.HUD_TOP_HEIGHT = hud.topHeight;
   app.viewport.hudBottomY = app.viewport.logicalHeight - hud.bottomHeight;
   app.viewport.renderScale = app.viewport.displayPixelScale * Math.max(1, window.devicePixelRatio || 1);
   app.renderer.canvas.width = Math.round(app.viewport.logicalWidth * app.viewport.renderScale);
   app.renderer.canvas.height = Math.round(app.viewport.logicalHeight * app.viewport.renderScale);
-  app.renderer.canvas.style.width = `${app.viewport.logicalWidth * app.viewport.displayPixelScale}px`;
-  app.renderer.canvas.style.height = `${app.viewport.logicalHeight * app.viewport.displayPixelScale}px`;
+  app.renderer.canvas.style.width = touch ? `${innerWidth}px` : `${app.viewport.logicalWidth * app.viewport.displayPixelScale}px`;
+  app.renderer.canvas.style.height = touch ? `${innerHeight}px` : `${app.viewport.logicalHeight * app.viewport.displayPixelScale}px`;
   if (app.renderer.gl) app.renderer.gl.viewport(0, 0, app.renderer.canvas.width, app.renderer.canvas.height);
   window.__hordeDiagnostics = { ...(window.__hordeDiagnostics || {}), nativeRenderScale: app.viewport.renderScale };
 }
@@ -62,7 +67,7 @@ export function viewport(app) {
 }
 
 export function updateHudBounds(app) {
-  const layout = pixelHudLayout(app.viewport.logicalWidth, app.game.sessionMode);
+  const layout = pixelHudLayout(app.viewport.logicalWidth, app.game.sessionMode, app.viewport.touch);
   const bottom = app.viewport.logicalHeight - layout.bottomHeight;
   if (app.viewport.HUD_TOP_HEIGHT !== layout.topHeight || app.viewport.hudBottomY !== bottom) {
     app.viewport.HUD_TOP_HEIGHT = layout.topHeight;

@@ -82,7 +82,9 @@ export function drawGameplayRoster(app, snapshot) {
     app.renderer.bitmapText.draw(clippedUiText(`${player.label} // ${state}`, width - 12), x + 10, rowY + 1, player.connectionState === 'connected' ? color : COLOR.red, 1);
     registerHitbox(app, `roster_${player.id}`, x, rowY, width, 10, { action: () => { app.social.rosterExpanded = !app.social.rosterExpanded; } });
   }
-  drawButton(app, 'coop_ping', app.social.pingArmed ? 'ping // click world' : 'p ping', x + width - 82, y + players.length * 12 + 1, 82,
+  drawButton(app, 'coop_chat', 'chat', x + width - 90, y + players.length * 12 + 1, 42,
+    app.social.chatOpen, COLOR.cyan, () => { app.social.chatOpen = !app.social.chatOpen; }, 13);
+  drawButton(app, 'coop_ping', app.social.pingArmed ? 'ping' : 'p ping', x + width - 44, y + players.length * 12 + 1, 44,
     app.social.pingArmed, COLOR.amber, () => { app.social.pingArmed = !app.social.pingArmed; }, 13);
   if (!app.social.rosterExpanded) return;
   const panelWidth = Math.min(310, app.viewport.logicalWidth - 16);
