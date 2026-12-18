@@ -50,7 +50,114 @@ export function handleUiDrag(app, point, final = false) {
 }
 
 export function installInput(app) {
+  const mobileTextInput = typeof document === 'undefined' ? null : document.querySelector('#mobile-text-entry');
+  const focusMobileTextInput = () => {
+    if (!app.viewport.touch || !mobileTextInput) return;
+    const mode = app.social.chatOpen ? 'chat'
+      : app.multiplayer.editingName ? 'name'
+        : app.ui.frontEndScreen === 'coop' && app.multiplayer.phase === 'join_entry' ? 'code' : '';
+    if (!mode) {
+      mobileTextInput.blur();
+      mobileTextInput.dataset.mode = '';
+      return;
+    }
+    mobileTextInput.dataset.mode = mode;
+    mobileTextInput.maxLength = mode === 'code' ? 6 : mode === 'name' ? 20 : 160;
+    mobileTextInput.enterKeyHint = mode === 'chat' ? 'send' : 'done';
+    mobileTextInput.value = mode === 'code' ? app.multiplayer.codeInput
+      : mode === 'name' ? app.multiplayer.playerName : app.social.chatInput;
+    mobileTextInput.focus({ preventScroll: true });
+  };
+  mobileTextInput?.addEventListener('input', () => {
+    const value = mobileTextInput.value;
+    if (mobileTextInput.dataset.mode === 'code') {
+      app.multiplayer.codeInput = value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+      updateMultiplayerStatus(app, 'join_entry', `${app.multiplayer.codeInput.length}/6 code characters`);
+    } else if (mobileTextInput.dataset.mode === 'name') {
+      app.multiplayer.playerName = value.toLowerCase().replace(/[^a-z0-9 _-]/g, '').slice(0, 20);
+    } else if (mobileTextInput.dataset.mode === 'chat') {
+      app.social.chatInput = value.slice(0, 160);
+    }
+  });
+  mobileTextInput?.addEventListener('keydown', (event) => {
+    const mode = mobileTextInput.dataset.mode;
+    if (event.key === 'Escape') {
+      if (mode === 'chat') app.social.chatOpen = false;
+      if (mode === 'name') app.multiplayer.editingName = false;
+      if (mode === 'code') {
+        mobileTextInput.dataset.mode = '';
+        mobileTextInput.blur();
+      } else focusMobileTextInput();
+    } else if (event.key === 'Enter') {
+      if (mode === 'code') beginJoiningCoop(app);
+      else if (mode === 'name') {
+        savePlayerName(app, app.multiplayer.playerName);
+        app.multiplayer.editingName = false;
+      } else if (mode === 'chat') {
+        if (app.social.chatInput.trim()) app.game.session.sendChat?.(app.social.chatInput);
+        app.social.chatInput = '';
+        app.social.chatOpen = false;
+      }
+      focusMobileTextInput();
+    } else return;
+    event.preventDefault();
+    event.stopPropagation();
+  });
+  mobileTextInput?.addEventListener('blur', () => {
+    if (mobileTextInput.dataset.mode === 'name' && app.multiplayer.editingName) {
+      savePlayerName(app, app.multiplayer.playerName);
+      app.multiplayer.editingName = false;
+    }
+  });
+
+  const activeTouches = new Map();
+  const pinchTouchIds = new Set();
+  let pinch = null;
+  const finishTouch = (event) => {
+    activeTouches.delete(event.pointerId);
+    if (!pinchTouchIds.has(event.pointerId)) return false;
+    pinchTouchIds.delete(event.pointerId);
+    cancelPointerGesture(app);
+    if (!pinchTouchIds.size) pinch = null;
+    if (app.renderer.canvas.hasPointerCapture(event.pointerId)) app.renderer.canvas.releasePointerCapture(event.pointerId);
+    return true;
+  };
+  const zoomToPinch = () => {
+    if (!pinch || pinchTouchIds.size < 2) return;
+    const points = [...pinchTouchIds].map((id) => activeTouches.get(id)).filter(Boolean);
+    if (points.length < 2) return;
+    const [first, second] = points;
+    const distance = Math.max(1, Math.hypot(second.x - first.x, second.y - first.y));
+    const midpoint = { x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 };
+    const desiredScale = pinch.scale * pinch.distance / distance;
+    const levels = allowedZoomLevels(app);
+    app.viewport.camera.scale = levels.reduce((closest, level) =>
+      Math.abs(level - desiredScale) < Math.abs(closest - desiredScale) ? level : closest, levels[0]);
+    app.viewport.camera.x = pinch.world.x - (midpoint.x - app.viewport.logicalWidth * 0.5) * app.viewport.camera.scale;
+    app.viewport.camera.y = pinch.world.y - (midpoint.y - app.viewport.logicalHeight * 0.5) * app.viewport.camera.scale;
+    clampCameraToMap(app);
+  };
+
   app.renderer.canvas.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'touch') {
+      activeTouches.set(event.pointerId, canvasPoint(app, event));
+      if (!app.renderer.canvas.hasPointerCapture(event.pointerId)) app.renderer.canvas.setPointerCapture(event.pointerId);
+      if (activeTouches.size > 1 && app.ui.frontEndScreen === 'game' && !app.ui.devToolsOpen) {
+        event.preventDefault();
+        cancelPointerGesture(app);
+        pinchTouchIds.clear();
+        for (const id of activeTouches.keys()) pinchTouchIds.add(id);
+        const [first, second] = [...activeTouches.values()];
+        const midpoint = { x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 };
+        pinch = {
+          distance: Math.max(1, Math.hypot(second.x - first.x, second.y - first.y)),
+          scale: app.viewport.camera.scale,
+          world: unproject(app, midpoint.x, midpoint.y)
+        };
+        if (!app.renderer.canvas.hasPointerCapture(event.pointerId)) app.renderer.canvas.setPointerCapture(event.pointerId);
+        return;
+      }
+    }
     app.audio.manager?.unlock();
     if (event.button !== 0 || !event.isPrimary || app.ui.partLabOpen) return;
     app.ui.pointer = canvasPoint(app, event);
@@ -60,6 +167,7 @@ export function installInput(app) {
       if (hitbox.action) {
         playUiClick(app);
         hitbox.action();
+        focusMobileTextInput();
       }
       if (hitbox.drag) {
         app.ui.uiDrag = {
@@ -94,6 +202,14 @@ export function installInput(app) {
   });
 
   app.renderer.canvas.addEventListener('pointermove', (event) => {
+    if (event.pointerType === 'touch') {
+      activeTouches.set(event.pointerId, canvasPoint(app, event));
+      if (pinchTouchIds.has(event.pointerId)) {
+        event.preventDefault();
+        zoomToPinch();
+        return;
+      }
+    }
     if (!event.isPrimary) return;
     const previous = app.ui.pointer;
     app.ui.pointer = canvasPoint(app, event);
@@ -116,6 +232,10 @@ export function installInput(app) {
   });
 
   app.renderer.canvas.addEventListener('pointerup', (event) => {
+    if (event.pointerType === 'touch') {
+      const wasPinching = finishTouch(event);
+      if (wasPinching) return;
+    }
     if (!event.isPrimary || event.button !== 0) return;
     if (app.ui.uiDrag) {
       app.ui.pointer = canvasPoint(app, event);
@@ -155,9 +275,15 @@ export function installInput(app) {
     }
   });
 
-  app.renderer.canvas.addEventListener('pointercancel', cancelPointerGesture.bind(null, app));
+  app.renderer.canvas.addEventListener('pointercancel', (event) => {
+    finishTouch(event);
+    cancelPointerGesture(app);
+  });
 
-  app.renderer.canvas.addEventListener('lostpointercapture', cancelPointerGesture.bind(null, app));
+  app.renderer.canvas.addEventListener('lostpointercapture', (event) => {
+    finishTouch(event);
+    cancelPointerGesture(app);
+  });
 
   addEventListener('blur', cancelPointerGesture.bind(null, app));
 

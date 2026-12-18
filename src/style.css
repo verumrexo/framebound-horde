@@ -39,6 +39,19 @@ body {
   touch-action: none;
 }
 
+#mobile-text-entry {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  width: 2px;
+  height: 2px;
+  padding: 0;
+  border: 0;
+  opacity: 0.01;
+  font-size: 16px;
+  pointer-events: none;
+}
+
 #gpu-error {
   position: absolute;
   inset: 12px;

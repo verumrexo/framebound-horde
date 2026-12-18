@@ -14,7 +14,21 @@ import { researchStat } from '../src/core/research.js';
 import { installInput } from '../src/app/input.js';
 
 assert.equal(typeof installInput, 'function');
-const canvas = { style: {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 1280, height: 720 }) };
+const canvasListeners = new Map();
+const capturedPointers = new Set();
+const canvas = {
+  style: {},
+  getBoundingClientRect: () => ({
+    left: 0,
+    top: 0,
+    width: Number.parseFloat(canvas.style.width) || 1280,
+    height: Number.parseFloat(canvas.style.height) || 720
+  }),
+  addEventListener: (type, listener) => canvasListeners.set(type, listener),
+  hasPointerCapture: (pointerId) => capturedPointers.has(pointerId),
+  setPointerCapture: (pointerId) => capturedPointers.add(pointerId),
+  releasePointerCapture: (pointerId) => capturedPointers.delete(pointerId)
+};
 const app = createAppState({ canvas, now: 100 });
 const other = createAppState({ now: 100 });
 app.ui.selectedTowerId = 'test';
@@ -24,16 +38,17 @@ assert.equal(other.effects.attackFlashes.length, 0);
 assert.notEqual(app.game.sessions, other.game.sessions);
 assert.notEqual(app.viewport.camera, other.viewport.camera);
 
-const globals = ['window', 'innerWidth', 'innerHeight'];
+const globals = ['window', 'innerWidth', 'innerHeight', 'addEventListener'];
 const saved = globals.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]);
 try {
-  Object.assign(globalThis, { window: { devicePixelRatio: 2 }, innerWidth: 1280, innerHeight: 720 });
+  Object.assign(globalThis, { window: { devicePixelRatio: 2, matchMedia: () => ({ matches: false }) }, innerWidth: 1280, innerHeight: 720 });
   const viewportCalls = [];
   app.renderer.gl = { viewport: (...args) => viewportCalls.push(args) };
   app.renderer.enemyRenderer = { lastTick: 20, lastState: {} };
   fitCanvas(app);
   assert.equal(app.viewport.logicalWidth, 640);
   assert.equal(app.viewport.logicalHeight, 360);
+  assert.equal(app.viewport.touch, false);
   assert.equal(app.viewport.renderScale, 4);
   assert.deepEqual(viewportCalls.at(-1), [0, 0, 2560, 1440]);
   assert.deepEqual(canvasPoint(app, { clientX: 640, clientY: 360 }), { x: 320, y: 180 });
@@ -73,6 +88,18 @@ try {
   assert.deepEqual(unproject(app, screen.x, screen.y), world);
   assert.deepEqual(viewportCalls.at(-1), [0, 0, 1680, 960]);
 
+  window.matchMedia = () => ({ matches: true });
+  Object.assign(globalThis, { innerWidth: 390, innerHeight: 844 });
+  fitCanvas(app);
+  assert.equal(app.viewport.touch, true);
+  assert.equal(app.renderer.canvas.style.width, '390px');
+  assert.equal(app.renderer.canvas.style.height, '844px');
+  assert.equal(pixelHudLayout(app.viewport.logicalWidth, 'game', app.viewport.touch).buttonHeight, 28);
+  assert.deepEqual(canvasPoint(app, { clientX: 195, clientY: 422 }), {
+    x: app.viewport.logicalWidth / 2, y: app.viewport.logicalHeight / 2
+  });
+
+  window.matchMedia = () => ({ matches: false });
   const tower = { id: 'frame_1', ownerId: 'owner', definitionId: 'frame', x: 30, y: 200 };
   app.game.sessionSnapshot = { ...game.snapshot(), towers: [tower], towerCatalog: Object.values(TOWER_DEFINITIONS) };
   handleSessionEvents(app, [{ type: EVENT.TOWER_PLACED, payload: { tower } }]);
@@ -87,6 +114,24 @@ try {
   handleSessionEvents(app, [{ type: EVENT.TOWER_PLACED, payload: { tower } }]);
   assert.equal(app.ui.placementArmed, true);
   assert.equal(app.ui.selectedTowerId, null);
+
+  globalThis.addEventListener = () => {};
+  app.ui.frontEndScreen = 'game';
+  app.ui.uiHitboxes = [];
+  app.ui.dragging = false;
+  app.ui.towerMenuMode = null;
+  app.viewport.camera.scale = 4;
+  installInput(app);
+  const touchEvent = (pointerId, clientX, clientY, isPrimary) => ({
+    pointerId, pointerType: 'touch', button: 0, clientX, clientY, isPrimary, preventDefault() {}
+  });
+  canvasListeners.get('pointerdown')(touchEvent(1, 100, 400, true));
+  canvasListeners.get('pointerdown')(touchEvent(2, 200, 400, false));
+  canvasListeners.get('pointermove')(touchEvent(2, 300, 400, false));
+  assert.ok(app.viewport.camera.scale < 4, 'pinch-out zooms the camera in');
+  canvasListeners.get('pointerup')(touchEvent(1, 100, 400, true));
+  canvasListeners.get('pointerup')(touchEvent(2, 300, 400, false));
+  assert.equal(app.ui.dragging, false, 'pinch completion does not leave a pan gesture active');
 } finally {
   for (const [key, descriptor] of saved) {
     if (descriptor) Object.defineProperty(globalThis, key, descriptor);

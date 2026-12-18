@@ -15,6 +15,7 @@ export function createAppState({ canvas = null, errorPanel = null, reducedNetwor
       logicalWidth: 640,
       logicalHeight: 360,
       displayPixelScale: 1,
+      touch: false,
       renderScale: 1,
       HUD_TOP_HEIGHT: 23,
       hudBottomY: 329,

@@ -1,5 +1,5 @@
 // Layout uses the same logical pixels and six-pixel advance as the bitmap atlas.
-export function pixelHudLayout(width, mode = 'game') {
+export function pixelHudLayout(width, mode = 'game', touch = false) {
   const leftWidths = [92, 68, 56];
   const rightWidths = [62, 56, 56];
   const groupWidth = (widths) => widths.reduce((sum, value) => sum + value, 0) + (widths.length - 1) * 4;
@@ -11,15 +11,19 @@ export function pixelHudLayout(width, mode = 'game') {
     return item;
   });
   const scale = width >= 560 ? 2 : 1;
+  const touchControls = touch && mode === 'game';
+  const buttonHeight = touchControls ? 28 : 17;
   return {
     topHeight: mode === 'test' ? 23 : scale === 2 ? 32 : 26,
-    bottomHeight: mode === 'test' ? 91 : split ? 64 : 43,
+    bottomHeight: mode === 'test' ? 91 : touchControls ? split ? 96 : 68 : split ? 64 : 43,
     valueScale: scale,
     brandWidth: width >= 560 ? 110 : 72,
-    left: place(leftWidths, 8, 3),
-    right: place(rightWidths, width - 8 - rightWidth, split ? 24 : 3),
-    statusY: split ? 45 : 24,
-    statsY: split ? 55 : 34
+    buttonHeight,
+    left: place(leftWidths, 8, 3).map((button) => ({ ...button, height: buttonHeight })),
+    right: place(rightWidths, width - 8 - rightWidth, touchControls && split ? 33 : split ? 24 : 3)
+      .map((button) => ({ ...button, height: buttonHeight })),
+    statusY: touchControls ? split ? 64 : 34 : split ? 45 : 24,
+    statsY: touchControls ? split ? 78 : 48 : split ? 55 : 34
   };
 }
 

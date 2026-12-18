@@ -35,7 +35,7 @@ keep the host's game open and active. this beta uses the existing framebound sig
 - `i`: toggle buffs. shows global bonuses, reactor ranks, every owned arsenal effect, and network buffs for the selected tower. use the panel arrows for more pages.
 - `o` on the main menu, or `gameplay options` in the pause menu: master / music / sfx volume sliders, saved on this browser.
 - `f2`: dev tools. `f3`: part lab (per-form pixel art overrides and the sound lab).
-- drag: pan. wheel: integer pixel zoom. `esc`: menu; it does not pause a running game.
+- drag: pan. wheel: integer pixel zoom. On touchscreens, drag to pan, pinch to zoom, use the larger on-screen controls, and tap `menu` for the command menu. Co-op room codes, player names, and team chat use the mobile keyboard; the roster includes chat and ping buttons. `esc`: menu; it does not pause a running game.
 - map selection `[ / ]`: horde pace x0.6–x1.6, a time stretch on the spawn curve, rift unlocks and surges.
 
 ## local build

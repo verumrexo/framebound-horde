@@ -293,7 +293,7 @@ export function drawEscapeMenu(app, snapshot) {
       app.game.sessionMode === 'test' ? 'b place support // drag towers to move' : '1 place frame // click tower to manage',
       app.game.sessionMode === 'test' ? 'u catalog // space pause // . step' : 'b build catalog // tab next page',
       'q / e targeting // a aim or control',
-      'drag empty space to pan // wheel zoom',
+      app.viewport.touch ? 'drag to pan // pinch to zoom' : 'drag empty space to pan // wheel zoom',
       'right click cancels // g shows ranges',
       'k kill rate // t test field // ? help',
       'solo autosaves on this browser.',
